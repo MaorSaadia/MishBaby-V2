@@ -36,9 +36,14 @@ Open [http://localhost:3000](http://localhost:3000) for the storefront and [http
 | `SUPABASE_SECRET_KEY` | For accounts | Server only | Allows authenticated server actions to manage private account data. |
 | `NEXT_PUBLIC_SITE_URL` | For accounts | Public | Absolute origin used in OAuth and authentication email redirects. |
 | `NEXT_PUBLIC_UMAMI_WEBSITE_ID` | For analytics | Public | Enables Umami Cloud analytics for the configured `mishbaby.com` website. |
-| `RESEND_MARKETING_API_KEY` | For marketing contact sync | Server only | Synchronizes opted-in account contacts with Resend. |
+| `RESEND_MARKETING_API_KEY` | For newsletter and contact sync | Server only | Sends confirmations and reconciles consented public/account contacts with Resend. |
 | `RESEND_MARKETING_SEGMENT_ID` | For marketing contact sync | Server only | Identifies the Resend segment used for MishBaby updates. |
 | `RESEND_WEBHOOK_SECRET` | For marketing contact sync | Server only | Verifies Resend contact webhook signatures. |
+| `NEWSLETTER_SIGNUP_ENABLED` | For public signup | Server only | Keep false until sending domains, database and owner smoke tests pass. |
+| `RESEND_CONFIRMATION_FROM` | For public signup | Server only | Verified sender on notify.mishbaby.com with tracking disabled. |
+| `RESEND_NEWSLETTER_FROM` | For Broadcast setup | Server only | Newsletter sender on updates.mishbaby.com; campaigns remain manual. |
+| `RESEND_REPLY_TO` | For public signup | Server only | Owner-supplied monitored inbox. |
+| `NEWSLETTER_RATE_LIMIT_SECRET` | For public signup | Server only | Separate random secret of at least 32 characters for visitor/email cooldown hashes. |
 | `AMAZON_CREATORS_CREDENTIAL_ID` | For Amazon Finds | Server only | Identifies the approved Amazon Creator API credential. |
 | `AMAZON_CREATORS_CREDENTIAL_SECRET` | For Amazon Finds | Server only | Authenticates server-to-server Creator API requests. |
 | `AMAZON_CREATORS_CREDENTIAL_VERSION` | For Amazon Finds | Server only | Uses the exact credential version issued by Amazon. |
@@ -62,5 +67,7 @@ The production build validates the Sanity connection and prerenders the current 
 MishBaby requires a full Next.js deployment because it uses route handlers, ISR, image optimization, and the embedded Studio. Static export is not supported.
 
 Follow [DEPLOYMENT.md](./DEPLOYMENT.md) for the Vercel environment, domain, Sanity CORS, and post-deployment checklist. Follow [SUPABASE_SETUP.md](./SUPABASE_SETUP.md) for authentication, Google OAuth, Resend SMTP, marketing contact synchronization, and email-template setup.
+
+Follow [NEWSLETTER_SETUP.md](./NEWSLETTER_SETUP.md) for public double opt-in, sending-domain DNS, retention, reconciliation and manually reviewed MishBaby Picks Broadcasts. No marketing campaign is sent automatically.
 
 Follow [AMAZON_CREATORS_SETUP.md](./AMAZON_CREATORS_SETUP.md) before enabling Amazon Finds locally or in Vercel.

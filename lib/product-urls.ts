@@ -1,4 +1,5 @@
 export const reservedProductSlugs = [
+  "newsletter",
   "about",
   "account",
   "advertise",

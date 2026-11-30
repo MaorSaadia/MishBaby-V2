@@ -139,6 +139,10 @@ export async function deleteAccountAction(_state: AuthActionState, formData: For
     const resendDeletion = await deleteResendMarketingContact(user.email);
     if (!resendDeletion.ok) return { status: "error", message: "We couldn’t remove your email contact right now. Please try account deletion again." };
     const admin = createSupabaseAdminClient();
+    const normalizedEmail = user.email.trim().toLowerCase();
+    const { error: pendingError } = await admin.from("newsletter_pending").delete().eq("email", normalizedEmail);
+    const { error: newsletterError } = await admin.from("newsletter_subscribers").delete().eq("email", normalizedEmail);
+    if (pendingError || newsletterError) return { status: "error", message: "We couldn’t remove newsletter records right now. Please try deletion again." };
     const { error } = await admin.auth.admin.deleteUser(user.id, false);
     if (error) return { status: "error", message: "We couldn’t delete your account right now. Please try again." };
   } catch {

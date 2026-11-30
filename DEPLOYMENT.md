@@ -120,3 +120,7 @@ If delivery fails, verify the exact URL (avoid redirects), environment variable,
 Implementation reference: [Sanity webhook validation](https://www.sanity.io/docs/nextjs/validating-sanity-webhooks-nextjs).
 
 Run `npm run test:sanity-webhook` on Node 22.20+ to check the handler's authentication decisions, draft/version exclusions, tag expiration, and error responses. These isolated tests mock the framework and signature parser; the production delivery smoke test above is still required to verify the real signature and cache integration.
+
+## Public newsletter rollout
+
+Follow [NEWSLETTER_SETUP.md](./NEWSLETTER_SETUP.md). Apply the public newsletter migration before deploying the email-based account-preference changes. Verify the updates/notify sending domains and tracking settings, configure the monitored Reply-To inbox, canonical website origin and server-only secrets, and update the Resend webhook to the production domain. Keep `NEWSLETTER_SIGNUP_ENABLED=false` until owner-only delivery and unsubscribe smoke tests pass. Newsletter campaigns are manually reviewed Broadcasts only; the website never sends a campaign automatically.

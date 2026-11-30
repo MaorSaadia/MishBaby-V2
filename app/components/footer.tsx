@@ -1,6 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Brand } from "./brand";
+import { NewsletterSignup } from "./newsletter-signup";
+import { newsletterIsEnabled } from "@/lib/newsletter";
 
 const socialLinks = [
   {
@@ -101,7 +103,8 @@ export function Footer() {
           </div>
         </div>
         <div>
-          <h2 className="text-sm font-extrabold uppercase tracking-[0.14em]">
+          <NewsletterSignup compact enabled={newsletterIsEnabled()} />
+          <h2 className="mt-6 text-sm font-extrabold uppercase tracking-[0.14em]">
             A note on links
           </h2>
           <p className="mt-4 text-sm leading-6 text-[#063f5b]/65">

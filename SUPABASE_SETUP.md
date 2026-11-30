@@ -98,7 +98,7 @@ In Resend:
 
 1. Create a segment named **MishBaby Updates** and copy its segment ID.
 2. Create a dedicated marketing API key. Do not reuse the SMTP key used by Supabase Auth.
-3. Add a webhook whose endpoint is `https://mish-baby-v2.vercel.app/api/webhooks/resend` and subscribe it to `contact.updated` and `contact.deleted` events.
+3. Add a webhook whose endpoint is `https://www.mishbaby.com/api/webhooks/resend`. See [NEWSLETTER_SETUP.md](./NEWSLETTER_SETUP.md) for the complete unsubscribe/suppression event list.
 4. Copy the webhook signing secret, including its `whsec_` prefix.
 
 Add these server-only values to `.env.local` and Vercel, then redeploy:
@@ -136,7 +136,7 @@ After reviewing the count, synchronize them with:
 npm run sync:marketing-contacts -- --apply
 ```
 
-The command adds only users whose latest Supabase consent event is `subscribed`. It does not send an email. Run the production smoke tests above after the backfill.
+Apply the public newsletter migration in [NEWSLETTER_SETUP.md](./NEWSLETTER_SETUP.md) before using the current command. It reconciles email-based public and verified-account preferences, including withdrawals, without clearing provider suppressions. It does not send an email. Run the production smoke tests after setup.
 
 ## 11. Enable merchant click insights
 

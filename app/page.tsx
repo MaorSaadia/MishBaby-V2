@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { HomepageProductRail } from "./components/homepage-product-rail";
+import { NewsletterSignup } from "./components/newsletter-signup";
+import { newsletterIsEnabled } from "@/lib/newsletter";
 import { GuideCard } from "./components/guide-card";
 import { ProductCard } from "./components/product-card";
 import { RecentlyViewedGuides } from "./components/recently-viewed-guides";
@@ -149,6 +151,10 @@ export default async function Home() {
               </article>
             ))}
           </div>
+        </section>
+
+        <section className="mx-auto max-w-6xl px-5 pb-8 sm:px-8">
+          <NewsletterSignup enabled={newsletterIsEnabled()} />
         </section>
 
         <section className="mx-auto max-w-6xl px-5 pb-12 sm:px-8 md:pb-16">

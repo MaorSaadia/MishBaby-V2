@@ -1,4 +1,5 @@
 import Script from "next/script";
+import { UmamiScript } from "./umami-script";
 
 const umamiWebsiteIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -7,7 +8,8 @@ const privacyFilterScript = `window.mishbabyUmamiBeforeSend = function (type, pa
     if (!payload || typeof payload.url !== "string") return payload;
     var path = new URL(payload.url, window.location.origin).pathname;
     var excludedPaths = ["/account", "/forgot-password", "/sign-in", "/sign-up", "/update-password"];
-    var excludedPrefixes = ["/api", "/auth", "/studio"];
+    if (window.location.pathname.indexOf("/newsletter/") === 0) return false;
+    var excludedPrefixes = ["/api", "/auth", "/studio", "/newsletter"];
     var isExcluded = excludedPaths.indexOf(path) !== -1 || excludedPrefixes.some(function (prefix) {
       return path === prefix || path.indexOf(prefix + "/") === 0;
     });
@@ -27,18 +29,7 @@ export function UmamiAnalytics() {
       <Script id="mishbaby-umami-privacy-filter" strategy="beforeInteractive">
         {privacyFilterScript}
       </Script>
-      <Script
-        id="mishbaby-umami-analytics"
-        src="https://cloud.umami.is/script.js"
-        strategy="afterInteractive"
-        data-website-id={websiteId}
-        data-domains="mishbaby.com,www.mishbaby.com"
-        data-exclude-search="true"
-        data-exclude-hash="true"
-        data-do-not-track="true"
-        data-performance="true"
-        data-before-send="mishbabyUmamiBeforeSend"
-      />
+      <UmamiScript websiteId={websiteId} />
     </>
   );
 }

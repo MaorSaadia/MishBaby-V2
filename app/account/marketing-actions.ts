@@ -19,7 +19,7 @@ export async function updateMarketingConsentAction(_state: MarketingConsentActio
   const nextStatus: MarketingConsentStatus = intent === "subscribe" ? "subscribed" : "unsubscribed";
   const currentPreference = await getMarketingPreference(user.id);
   if (currentPreference.error) return { status: "error", message: "Email preferences are temporarily unavailable. Please try again." };
-  if (currentPreference.status === nextStatus) {
+  if (currentPreference.status === nextStatus && nextStatus === "subscribed") {
     if (!isResendMarketingSyncEnabled()) {
       return { status: "success", message: nextStatus === "subscribed" ? "You are already subscribed." : "You are already unsubscribed.", subscribed: nextStatus === "subscribed" };
     }
