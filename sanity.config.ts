@@ -3,6 +3,7 @@ import { structureTool } from "sanity/structure";
 import { GuideAssistant } from "./sanity/guide-assistant/guide-assistant";
 import { ProductAssistant } from "./sanity/product-assistant/product-assistant";
 import { ClickInsights } from "./sanity/click-insights/click-insights";
+import { NewsletterTool } from "./sanity/newsletter/newsletter-tool";
 import { sanityDataset, studioProjectId } from "./sanity/env";
 import { schemaTypes } from "./sanity/schemaTypes";
 import { offerFreshnessWarningDays } from "./sanity/schemaTypes/product-offer";
@@ -72,6 +73,7 @@ export default defineConfig({
     }),
   ],
   tools: [
+    { name: "newsletter", title: "MishBaby Picks", component: NewsletterTool },
     {
       name: "product-assistant",
       title: "Product Assistant",

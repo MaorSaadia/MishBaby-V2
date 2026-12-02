@@ -1,6 +1,6 @@
 # MishBaby Picks launch checklist
 
-No Broadcast is created or sent by this implementation. The template is deliberately unfilled, and public forms remain “coming soon” until `NEWSLETTER_SIGNUP_ENABLED=true` is deployed. Do not enable it until the steps below are complete.
+Broadcasts require a manual send in Sanity Studio or Resend. The dashboard template starts with placeholders. Public forms show “coming soon” until `NEWSLETTER_SIGNUP_ENABLED=true` is deployed.
 
 ## 1. Resend and Namecheap (owner setup)
 
@@ -26,7 +26,7 @@ RESEND_REPLY_TO="OWNER_MONITORED_EXISTING_INBOX"
 NEWSLETTER_RATE_LIMIT_SECRET="SEPARATE_RANDOM_SECRET_AT_LEAST_32_CHARACTERS"
 ```
 
-The newsletter sender variable documents the Broadcast sender; the app never sends campaigns. The owner supplies a valid monitored Reply-To inbox and physical sender mailing address (in the template/dashboard) before launch. Do not use placeholder values in production. Keep all these variables server-only.
+Studio uses `RESEND_NEWSLETTER_FROM` for inbox tests and manually confirmed broadcasts. Supply a monitored Reply-To inbox. Keep all these variables server-only.
 
 Set `NEXT_PUBLIC_SITE_URL` to the canonical production origin, **https://www.mishbaby.com**, so confirmation emails cannot point at localhost or a preview deployment. Vercel’s overwritten `x-vercel-forwarded-for` is hashed for visitor limits; local/non-Vercel development uses one shared test visitor. A non-Vercel host must implement its own trusted proxy identity before enabling public signup.
 
@@ -59,7 +59,15 @@ Use `emails/mishbaby-picks.html` as the reusable HTML source in a Resend Broadca
 - Do not include live prices, invented discounts, unsupported medical claims, safety guarantees or sales promises.
 - Reconcile preferences, inspect recipient eligibility, provider suppression/unsubscribe status and account quota, then send an **owner-only test**. Test every website link, reply routing, images, layout and unsubscribe in Gmail and Outlook before manually approving the weekly real send.
 
-## 5. Launch verification
+## 5. Send from Sanity Studio
+
+Apply `supabase/migrations/20261202000000_create_newsletter_campaigns.sql`. Configure `STUDIO_NEWSLETTER_OWNER_ID` with your Sanity user ID. If this is unset, open **MishBaby Picks** in Studio to see your own ID. Set `STUDIO_NEWSLETTER_TEST_EMAIL` to your test inbox, then redeploy. The Resend API key must allow broadcast creation and sending as well as the existing contact operations.
+
+In **Studio → MishBaby Picks**, save the issue, preview it, and send yourself a test. Then review recipients and send to **MishBaby Updates**. Changing the rendered content requires another test. The review checks synced consent for each active recipient. Use the reconciliation command above to resolve discrepancies before trying again.
+
+If a broadcast’s status is uncertain, use **Refresh status** and inspect the corresponding broadcast in Resend. If no ID is displayed, locate its Resend draft by the issue ID in the broadcast name. A queued or sent broadcast must never be duplicated for recovery. For a stuck issue, first confirm in Resend whether it sent before deciding whether to start a replacement issue.
+
+## 6. Launch verification
 
 Run focused tests, lint, TypeScript, and production build. Before flipping the launch switch, smoke-test on production with owner-controlled addresses only:
 
