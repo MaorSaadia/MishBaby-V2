@@ -1,4 +1,4 @@
-import { GoogleGenAI } from "@google/genai";
+import { ApiError, BlockedReason, FinishReason, GoogleGenAI } from "@google/genai";
 import { createClient } from "next-sanity";
 import { NextResponse } from "next/server";
 import {
@@ -17,6 +17,40 @@ type CategoryOption = {
 
 function errorResponse(message: string, status: number) {
   return NextResponse.json({ error: message }, { status, headers: { "Cache-Control": "no-store" } });
+}
+
+const invalidGeminiKey = {
+  message: "Gemini rejected the API key. Check GEMINI_API_KEY in this deployment.",
+  status: 503,
+};
+
+const geminiRequestFailures: Partial<Record<number, { message: string; status: number }>> = {
+  400: { message: "Gemini rejected the product-copy request. Check the request and response schema in the Product Assistant route.", status: 502 },
+  401: invalidGeminiKey,
+  402: { message: "Gemini requires payment. Check the Google AI Studio project's billing and credits.", status: 503 },
+  403: { message: "Gemini denied access. Check the API key restrictions and the Google AI Studio project's permissions.", status: 503 },
+  404: { message: "The configured Gemini model is unavailable to this project. Check GEMINI_MODEL and model access in Google AI Studio.", status: 503 },
+  413: { message: "Gemini rejected the request because it was too large. Try a smaller product image.", status: 413 },
+  429: { message: "This Google AI Studio project reached a Gemini rate or quota limit. Check its usage and limits before retrying.", status: 429 },
+  500: { message: "Gemini encountered an internal error. Try again in a moment.", status: 502 },
+  503: { message: "Gemini is temporarily unavailable or overloaded. Try again in a moment.", status: 503 },
+  504: { message: "Gemini timed out while generating product copy. Try again in a moment.", status: 504 },
+};
+
+function geminiRequestFailure(error: ApiError) {
+  if (error.status === 400 && /\bAPI_KEY_(?:INVALID|EXPIRED)\b/.test(error.message)) {
+    return invalidGeminiKey;
+  }
+  if (error.status === 400 && /\bFAILED_PRECONDITION\b/.test(error.message)) {
+    return {
+      message: "Gemini could not fulfill a project requirement. Check billing and free-tier region availability for this deployment.",
+      status: 503,
+    };
+  }
+  return geminiRequestFailures[error.status] ?? {
+    message: "Gemini returned an unexpected error. Use the reference to find this request in Vercel logs.",
+    status: 502,
+  };
 }
 
 export async function POST(request: Request) {
@@ -127,6 +161,13 @@ ${sourceDescription.trim()}
   const imageData = Buffer.from(await image.arrayBuffer()).toString("base64");
   const ai = new GoogleGenAI({ apiKey });
 
+  function generationError(message: string, status: number, reason: string, providerStatus?: number) {
+    const reference = crypto.randomUUID();
+    console.error("Product assistant generation failed", { reference, model, reason, providerStatus, message });
+    const statusText = providerStatus === undefined ? "" : ` Gemini HTTP ${providerStatus}.`;
+    return errorResponse(`${message}${statusText} Reference ${reference}.`, status);
+  }
+
   try {
     const response = await ai.models.generateContent({
       model,
@@ -210,27 +251,46 @@ ${sourceDescription.trim()}
       },
     });
 
-    if (!response.text) {
-      return errorResponse("Gemini did not return product copy. Please try again.", 502);
+    const text = response.text;
+    const blockReason = response.promptFeedback?.blockReason;
+    if (blockReason && blockReason !== BlockedReason.BLOCKED_REASON_UNSPECIFIED) {
+      const reason = Object.values(BlockedReason).includes(blockReason) ? blockReason : "UNKNOWN";
+      return generationError(`Gemini blocked the product-copy request (${reason}).`, 502, `blocked:${reason}`);
     }
 
-    const suggestion = validateProductSuggestion(JSON.parse(response.text), categorySlugs);
+    const finishReason = response.candidates?.[0]?.finishReason;
+    if (finishReason === FinishReason.MAX_TOKENS) {
+      return generationError("Gemini reached its output limit before completing the product copy.", 502, "output_limit");
+    }
+    if (!text) {
+      const reason = finishReason && Object.values(FinishReason).includes(finishReason) ? finishReason : "UNKNOWN";
+      return generationError(`Gemini returned no product copy (finish reason: ${reason}).`, 502, `empty_response:${reason}`);
+    }
+
+    let output: unknown;
+    try {
+      output = JSON.parse(text);
+    } catch {
+      return generationError("Gemini returned invalid JSON. Try generating the product copy again.", 502, "invalid_json");
+    }
+
+    const suggestion = validateProductSuggestion(output, categorySlugs);
     if (!suggestion) {
-      return errorResponse("Gemini returned copy that did not pass MishBaby validation. Please try again.", 502);
+      return generationError("Gemini returned copy that did not meet MishBaby's product field requirements. Try generating it again.", 502, "invalid_product_fields");
     }
 
     return NextResponse.json({ suggestion }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    console.error("Product assistant generation failed", error);
-
-    const providerMessage = error instanceof Error ? error.message : String(error);
-    if (providerMessage.includes('"code":429')) {
-      return errorResponse("The Gemini free-tier limit has been reached. Please wait and try again.", 429);
+    if (error instanceof ApiError) {
+      const failure = geminiRequestFailure(error);
+      return generationError(failure.message, failure.status, "gemini_api_error", error.status);
     }
-    if (providerMessage.includes('"code":404')) {
-      return errorResponse("The configured Gemini model is unavailable. Check GEMINI_MODEL in the server environment.", 503);
+    if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
+      return generationError("The connection to Gemini timed out. Try again in a moment.", 504, "gemini_timeout");
     }
-
-    return errorResponse("Gemini could not generate the product copy right now. Please wait a moment and try again.", 502);
+    if (error instanceof TypeError && /fetch failed/i.test(error.message)) {
+      return generationError("The server could not connect to Gemini. Try again in a moment.", 502, "gemini_connection_error");
+    }
+    return generationError("Product copy generation failed unexpectedly. Use the reference to find this request in Vercel logs.", 502, "unexpected_error");
   }
 }
