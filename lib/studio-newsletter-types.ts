@@ -7,6 +7,7 @@ export type NewsletterIssue = {
 };
 
 export type SavedNewsletterIssue = NewsletterIssue & { id: string; revision: string };
+export type NewsletterTemplate = "latest" | "random";
 export type NewsletterCatalog = {
   products: { id: string; name: string; slug: string; image: string }[];
   guides: { id: string; title: string; slug: string; description: string }[];

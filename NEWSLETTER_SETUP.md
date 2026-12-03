@@ -65,6 +65,8 @@ Apply `supabase/migrations/20261202000000_create_newsletter_campaigns.sql`. Conf
 
 In **Studio → MishBaby Picks**, save the issue, preview it, and send yourself a test. Then review recipients and send to **MishBaby Updates**. Changing the rendered content requires another test. The review checks synced consent for each active recipient. Use the reconciliation command above to resolve discrepancies before trying again.
 
+Under **Start from a template**, choose **Latest additions** for the newest published products or **Random picks** for a fresh sample. Each template fills an editable draft with up to six products from the current catalog. Review and save the draft before sending your inbox test.
+
 If a broadcast’s status is uncertain, use **Refresh status** and inspect the corresponding broadcast in Resend. If no ID is displayed, locate its Resend draft by the issue ID in the broadcast name. A queued or sent broadcast must never be duplicated for recovery. For a stuck issue, first confirm in Resend whether it sent before deciding whether to start a replacement issue.
 
 ## 6. Launch verification

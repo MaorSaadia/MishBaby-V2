@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomInt, randomUUID } from "node:crypto";
 import { createElement } from "react";
 import { render } from "react-email";
 import type { Resend } from "resend";
@@ -8,7 +8,7 @@ import { sanityClient } from "@/sanity/lib/client";
 import { createSupabaseAdminClient } from "./supabase/admin";
 import { getResendWebhookClient } from "./resend-marketing";
 import { normalizeNewsletterEmail } from "./newsletter-validation";
-import type { NewsletterCatalog, NewsletterIssue, SavedNewsletterIssue } from "./studio-newsletter-types";
+import type { NewsletterCatalog, NewsletterIssue, NewsletterTemplate, SavedNewsletterIssue } from "./studio-newsletter-types";
 
 export class NewsletterError extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -36,11 +36,48 @@ export function readIssue(value: Record<string, unknown>): NewsletterIssue {
   return { subject, previewText: field(value.previewText, 160, "Preview text"), intro: field(value.intro, 2000, "Introduction"), products, guideId: field(value.guideId, 128, "Guide") };
 }
 
+type CatalogWithProductDetails = Omit<NewsletterCatalog, "products"> & {
+  products: (NewsletterCatalog["products"][number] & { createdAt: string; summary: string })[];
+};
+
+const hasNewsletterImage = ({ image }: { image: string }) => /^https:\/\/cdn\.sanity\.io\/images\//.test(image);
+
 export async function getNewsletterCatalog() {
-  return sanityClient.fetch<NewsletterCatalog>(`{
-    "products": *[_type == "product" && defined(name) && defined(slug.current) && defined(category->slug.current) && defined(summary) && defined(image.asset->url)] | order(name asc) {"id": _id, name, "slug": slug.current, "image": image.asset->url},
+  return sanityClient.fetch<CatalogWithProductDetails>(`{
+    "products": *[_type == "product" && defined(name) && defined(slug.current) && defined(category->slug.current) && defined(summary) && defined(image.asset->url)] | order(name asc) {"id": _id, name, "slug": slug.current, "image": image.asset->url, "createdAt": _createdAt, summary},
     "guides": *[_type == "guide" && status == "published" && defined(title) && defined(slug.current) && defined(description) && defined(categoryLabel) && defined(symbol) && defined(colorTheme)] | order(title asc) {"id": _id, title, "slug": slug.current, description}
   }`, {}, { cache: "no-store" });
+}
+
+export async function createNewsletterTemplate(template: NewsletterTemplate) {
+  const catalog = await getNewsletterCatalog();
+  const available = catalog.products.filter(hasNewsletterImage);
+  const count = Math.min(6, available.length);
+  if (!count) throw new NewsletterError("There are no published products with images to use in a template.", 409);
+
+  if (template === "latest") {
+    available.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || a.id.localeCompare(b.id));
+  } else {
+    for (let index = 0; index < count; index++) {
+      const chosen = randomInt(index, available.length);
+      [available[index], available[chosen]] = [available[chosen], available[index]];
+    }
+  }
+
+  const issue: NewsletterIssue = {
+    subject: template === "latest" ? "MishBaby Picks: The latest finds" : "MishBaby Picks: Discover something new",
+    previewText: template === "latest" ? "See the latest additions to the MishBaby catalog." : "A fresh mix of finds from across the MishBaby catalog.",
+    intro: template === "latest"
+      ? "Here’s what’s new at MishBaby. Take a look at the latest additions and see what fits your family’s routines."
+      : "This week’s picks are a mix from across the catalog. Take a look and see if anything catches your eye.",
+    products: available.slice(0, count).map(({ id, summary }) => {
+      const text = typeof summary === "string" ? summary.trim() : "";
+      const note = text.length <= 500 && !text.includes("{{{") && !text.includes("}}}") ? text : "";
+      return { id, note };
+    }),
+    guideId: "",
+  };
+  return { issue, catalog };
 }
 
 export function asSavedIssue(document: Record<string, unknown> & { _id: string; _rev: string }): SavedNewsletterIssue {
@@ -76,7 +113,7 @@ export async function renderIssue(issue: NewsletterIssue) {
   const catalog = await getNewsletterCatalog();
   const ids = issue.products.map(({ id }) => id);
   if (!issue.subject || !issue.intro) throw new NewsletterError("Enter a subject and introduction first.");
-  if (new Set(ids).size !== ids.length || ids.some((id) => !catalog.products.some((product) => product.id === id && /^https:\/\/cdn\.sanity\.io\/images\//.test(product.image)))) {
+  if (new Set(ids).size !== ids.length || ids.some((id) => !catalog.products.some((product) => product.id === id && hasNewsletterImage(product)))) {
     throw new NewsletterError("Choose distinct, published products with images.");
   }
   if (issue.guideId && !catalog.guides.some(({ id }) => id === issue.guideId)) throw new NewsletterError("Choose a published guide or remove the guide.");

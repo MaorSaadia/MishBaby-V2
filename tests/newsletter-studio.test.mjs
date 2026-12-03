@@ -14,7 +14,7 @@ const issue = { id: randomUUID(), revision: "rev1", subject: "Little finds", pre
 const recipient = "subscriber@example.test";
 const unsub = "{{{RESEND_UNSUBSCRIBE_URL}}}";
 
-async function fixture() {
+async function fixture(products) {
   let row;
   let active = [recipient];
   let revoked = false;
@@ -23,7 +23,7 @@ async function fixture() {
   let timeout = false;
   let providerStatus = "draft";
   const events = [];
-  const catalog = { products: [{ id: "bowl", name: "Bowl", slug: "bowl", image: "https://cdn.sanity.io/images/test/bowl.jpg" }], guides: [] };
+  const catalog = { products: products ?? [{ id: "bowl", name: "Bowl", slug: "bowl", image: "https://cdn.sanity.io/images/test/bowl.jpg" }], guides: [] };
   function table(name) {
     let operation;
     let values;
@@ -70,7 +70,7 @@ async function fixture() {
     RESEND_MARKETING_SEGMENT_ID: "updates", STUDIO_NEWSLETTER_TEST_EMAIL: "owner@example.test",
   } } });
   const stubs = {
-    "server-only": {}, "node:crypto": { createHash, randomUUID }, react: { createElement: (_component, props) => props },
+    "server-only": {}, "node:crypto": { createHash, randomUUID, randomInt: (_min, max) => max - 1 }, react: { createElement: (_component, props) => props },
     "react-email": { render: async ({ issue: content }) => `<p>${content.intro}</p><a href="${unsub}">Unsubscribe</a>` },
     "@/emails/mishbaby-picks": { MishBabyPicks: () => null, broadcastUnsubscribeUrl: unsub },
     "@/sanity/lib/client": { sanityClient: { fetch: async () => catalog } },
@@ -84,7 +84,7 @@ async function fixture() {
   }, { context: ctx }));
   await serviceModule.evaluate();
   return {
-    run: serviceModule.namespace.runNewsletterAction, events,
+    run: serviceModule.namespace.runNewsletterAction, template: serviceModule.namespace.createNewsletterTemplate, events,
     setActive: (value) => { active = value; },
     setEligibleCount: (value) => { eligibleCount = value; },
     withdraw: () => { revoked = true; },
@@ -92,6 +92,34 @@ async function fixture() {
     removeConsent: () => { syncedConsent = false; },
   };
 }
+
+test("newsletter templates fill drafts using the latest six or six distinct sampled products", async () => {
+  const products = Array.from({ length: 8 }, (_, i) => ({
+    id: `pick-${i}`, createdAt: `2026-12-0${i + 1}T00:00:00Z`,
+    image: "https://cdn.sanity.io/images/test/product.jpg", summary: "Published product summary",
+  }));
+  const { template, events } = await fixture(products);
+  const latest = (await template("latest")).issue;
+  assert.equal(JSON.stringify(latest.products.map(({ id }) => id)), JSON.stringify([7, 6, 5, 4, 3, 2].map((i) => `pick-${i}`)));
+  assert.equal(latest.products[0].note, products[0].summary);
+  const random = (await template("random")).issue;
+  assert.equal(new Set(random.products.map(({ id }) => id)).size, 6);
+  assert.notEqual(JSON.stringify(random.products), JSON.stringify(latest.products));
+  assert.equal(events.length, 0);
+});
+
+test("templates use fewer available products and handle an empty catalog", async () => {
+  const product = { id: "only", createdAt: "2026-12-01T00:00:00Z", image: "https://cdn.sanity.io/images/test/product.jpg", summary: "{{{Do not render this as a variable}}}" };
+  const invalidImage = { ...product, id: "invalid", image: "" };
+  for (const mode of ["latest", "random"]) {
+    const { template } = await fixture([product, invalidImage]);
+    const { issue: draft } = await template(mode);
+    assert.equal(draft.products.length, 1);
+    assert.equal(draft.products[0].id, "only");
+    assert.equal(draft.products[0].note, "");
+  }
+  await assert.rejects((await fixture([])).template("latest"), /no published products/);
+});
 
 test("Studio preview, test and review work without mailing address configuration", async () => {
   const { run, events } = await fixture();
@@ -184,6 +212,7 @@ test("Studio checks session and owner before reaching catalog or send operations
     "@/lib/newsletter-validation": { isNewsletterSameOrigin: (request) => request.headers.get("origin") === "https://www.mishbaby.com", readNewsletterJson: (request) => request.json() },
     "@/lib/studio-newsletter": {
       asSavedIssue: null, campaignStatus: null, isIssueId: null, issueType: "test", readIssue: null, runNewsletterAction: null,
+      createNewsletterTemplate: async () => ({ issue }),
       issueDocumentId: (id) => `drafts.newsletterIssue.${id}`, NewsletterError: Error,
       getNewsletterCatalog: async () => { catalogRequests++; return { products: [], guides: [] }; },
     },

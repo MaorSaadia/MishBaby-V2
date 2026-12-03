@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useStudioSessionToken } from "@/sanity/lib/use-studio-session-token";
-import { emptyNewsletterIssue, type NewsletterCatalog, type NewsletterIssue, type SavedNewsletterIssue } from "@/lib/studio-newsletter-types";
+import { emptyNewsletterIssue, type NewsletterCatalog, type NewsletterIssue, type NewsletterTemplate, type SavedNewsletterIssue } from "@/lib/studio-newsletter-types";
 import styles from "./newsletter-tool.module.css";
 
 type CatalogResponse = { catalog: NewsletterCatalog; drafts: { id: string; subject: string }[] };
@@ -23,6 +23,10 @@ async function request<T>(token: string, data: object): Promise<T> {
 
 const { control: input, button, primary, quiet } = styles;
 const initialStatus: Status = { state: "draft" };
+const templates = [
+  { id: "latest", name: "Latest additions", description: "Start your weekly issue with the six newest products on MishBaby." },
+  { id: "random", name: "Random picks", description: "Draw six different products from across the catalog." },
+] as const;
 
 export function NewsletterTool() {
   const token = useStudioSessionToken();
@@ -39,7 +43,7 @@ export function NewsletterTool() {
   const previewHeading = useRef<HTMLHeadingElement>(null);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const [review, setReview] = useState<Review>();
-  const [notice, setNotice] = useState<{ text: string; error?: boolean }>();
+  const [notice, setNotice] = useState<{ text: string; error?: boolean; template?: boolean }>();
 
   useEffect(() => {
     if (!token) return;
@@ -76,6 +80,24 @@ export function NewsletterTool() {
     setSaved(undefined);
     setStatus(initialStatus);
     setNotice(undefined);
+  }
+
+  async function loadTemplate(template: NewsletterTemplate) {
+    if (!token || busy || !canSwitchIssue()) return;
+    setPendingAction(template);
+    setNotice(undefined);
+    try {
+      const result = await request<{ issue: NewsletterIssue; catalog: NewsletterCatalog }>(token, { action: "template", template });
+      setSessionCatalog((previous) => previous?.token === token ? {
+        token, response: { ...previous.response, catalog: result.catalog },
+      } : previous);
+      startDraft(result.issue);
+      setNotice({ text: `Template loaded with ${result.issue.products.length} ${result.issue.products.length === 1 ? "product" : "products"}. Review the draft below, then save it.`, template: true });
+    } catch (error) {
+      setNotice({ text: error instanceof Error ? error.message : "The template could not be loaded.", error: true, template: true });
+    } finally {
+      setPendingAction(undefined);
+    }
   }
 
   async function perform(action: string, selectedId?: string) {
@@ -159,6 +181,19 @@ export function NewsletterTool() {
       {!token && <p className={styles.notice}>{token === undefined ? "Checking Studio session…" : "Sign in to Studio to continue."}</p>}
       {token && !catalog && !notice && <p className={styles.notice} role="status">Loading newsletter issues…</p>}
       {token && catalog && <>
+        <section className={styles.panel} aria-labelledby="newsletter-templates">
+          <div className={styles.panelHeading}>
+            <h2 id="newsletter-templates">Start from a template</h2>
+            <p>Fill a new draft with ready-to-edit copy and up to six published products.</p>
+          </div>
+          <div className={styles.templateGrid}>
+            {templates.map(({ id, name, description }) => <button className={`${button} ${styles.templateCard}`} key={id} disabled={busy} onClick={() => void loadTemplate(id)}>
+              <strong>{pendingAction === id ? "Loading products…" : name}</strong>
+              <span>{description}</span>
+            </button>)}
+          </div>
+          {notice?.template && <p className={`${styles.templateNotice} ${notice.error ? styles.error : ""}`} role={notice.error ? "alert" : "status"}>{notice.text}</p>}
+        </section>
         <div className={`${styles.panel} ${styles.issuePicker}`}>
           <div className={styles.field}>
             <label htmlFor="newsletter-saved-issue">Saved issues</label>
@@ -227,7 +262,7 @@ export function NewsletterTool() {
           </fieldset>
 
           <aside className={styles.sidebar} aria-label="Newsletter workflow">
-            {notice && <p className={`${styles.notice} ${notice.error ? styles.error : ""}`} role={notice.error ? "alert" : "status"}>{notice.text}</p>}
+            {notice && !notice.template && <p className={`${styles.notice} ${notice.error ? styles.error : ""}`} role={notice.error ? "alert" : "status"}>{notice.text}</p>}
             <section className={styles.panel} aria-labelledby="newsletter-delivery">
               <div className={styles.sectionHeading}>
                 <h2 id="newsletter-delivery">Send checklist</h2>

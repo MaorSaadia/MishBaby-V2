@@ -2,7 +2,7 @@ import { createClient } from "next-sanity";
 import { randomUUID } from "node:crypto";
 import { sanityDataset, sanityProjectId } from "@/sanity/env";
 import { isNewsletterSameOrigin, readNewsletterJson } from "@/lib/newsletter-validation";
-import { asSavedIssue, campaignStatus, getNewsletterCatalog, isIssueId, issueDocumentId, issueType, NewsletterError, readIssue, runNewsletterAction } from "@/lib/studio-newsletter";
+import { asSavedIssue, campaignStatus, createNewsletterTemplate, getNewsletterCatalog, isIssueId, issueDocumentId, issueType, NewsletterError, readIssue, runNewsletterAction } from "@/lib/studio-newsletter";
 import type { NewsletterIssue } from "@/lib/studio-newsletter-types";
 
 export const runtime = "nodejs";
@@ -38,6 +38,11 @@ export async function POST(request: Request) {
         client.fetch<{ id: string; subject: string }[]>(`*[_type == $type && _id in path("drafts.newsletterIssue.**")] | order(_updatedAt desc) {"id": _id, subject}`, { type: issueType }, { cache: "no-store" }),
       ]);
       return reply({ catalog, drafts: drafts.map((draft) => ({ ...draft, id: draft.id.slice(issueDocumentId("").length) })) });
+    }
+    if (action === "template") {
+      const { template } = body;
+      if (template !== "latest" && template !== "random") return reply({ error: "Choose a newsletter template." }, 400);
+      return reply(await createNewsletterTemplate(template));
     }
     if (action === "save" && id == null) {
       const document = await client.create({ _id: issueDocumentId(randomUUID()), _type: issueType, ...readIssue(body) });

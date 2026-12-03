@@ -114,6 +114,11 @@ textarea.control { resize: vertical; }
 .button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 13%, var(--canvas)); }
 .button:disabled, .editor:disabled .button { opacity: .48; cursor: default; }
 .button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 17%, var(--surface)); }
+.templateGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.templateCard { display: grid; gap: .35rem; padding: .9rem 1rem; text-align: start; }
+.templateCard strong { font-size: .95rem; }
+.templateCard span { color: var(--muted); font-weight: 450; line-height: 1.45; }
+.templateNotice { margin: .75rem 0 0; padding: .5rem .75rem; border: 1px solid var(--line); border-radius: .55rem; font-size: .875rem; }
 .primary, .primary:hover:not(:disabled) { border-color: transparent; background: var(--accent); color: #fff; }
 .primary:hover:not(:disabled) { background: #086963; }
 .quiet { border-color: transparent; background: transparent; }
@@ -161,4 +166,5 @@ textarea.control { resize: vertical; }
   .hero { padding: 1rem; }
   .panel { padding: .85rem; }
   .button { min-height: 2.625rem; }
+  .templateGrid { grid-template-columns: minmax(0, 1fr); }
 }
