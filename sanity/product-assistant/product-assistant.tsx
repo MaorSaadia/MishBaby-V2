@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
-import { Box, Button, Card, Container, Flex, Heading, Spinner, Text } from "@sanity/ui";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { Button, Card, Flex, Spinner, Text } from "@sanity/ui";
 import { useClient } from "sanity";
 import { useRouter } from "sanity/router";
 import {
@@ -15,6 +15,7 @@ import { isReservedProductSlug } from "@/lib/product-urls";
 import type { AmazonSearchItem, AmazonSearchResponse } from "@/lib/amazon-creators";
 import { useStudioSessionToken } from "@/sanity/lib/use-studio-session-token";
 import styles from "./product-assistant.module.css";
+import workspace from "../newsletter/newsletter-tool.module.css";
 
 const apiVersion = "2026-08-16";
 
@@ -90,6 +91,9 @@ export function ProductAssistant() {
   const [selectedAmazonItem, setSelectedAmazonItem] = useState<AmazonSearchItem | null>(null);
   const [amazonSearching, setAmazonSearching] = useState(false);
   const [amazonMessage, setAmazonMessage] = useState("");
+  const errorNotice = useRef<HTMLParagraphElement>(null);
+  const hasSuggestion = Boolean(suggestion);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
 
   const imagePreviewUrl = useMemo(() => (image ? URL.createObjectURL(image) : ""), [image]);
 
@@ -98,6 +102,14 @@ export function ProductAssistant() {
       if (imagePreviewUrl) URL.revokeObjectURL(imagePreviewUrl);
     };
   }, [imagePreviewUrl]);
+
+  useEffect(() => {
+    if (error) errorNotice.current?.focus();
+  }, [error]);
+
+  useEffect(() => {
+    if (hasSuggestion) reviewHeading.current?.focus();
+  }, [hasSuggestion]);
 
   useEffect(() => {
     let active = true;
@@ -418,46 +430,46 @@ export function ProductAssistant() {
     }
   }
 
+  const generateDisabled = generating || creating || loadingOptions || studioToken === undefined;
+  const generateButton = (className = "") => <button type="submit" form="product-assistant-source-form"
+    className={`${workspace.button} ${suggestion ? "" : workspace.primary} ${className}`} disabled={generateDisabled}>
+    {generating ? "Generating copy…" : suggestion ? "Regenerate copy" : "Generate copy"}
+  </button>;
+  const createButton = (className = "") => <button type="button" className={`${workspace.button} ${workspace.primary} ${className}`}
+    disabled={generating || creating} onClick={createDraft}>
+    {creating ? "Creating draft…" : "Approve and create draft"}
+  </button>;
+
   return (
-    <Box padding={4} className={styles.page}>
-      <Container width={2}>
-        <div className={styles.stack5}>
-          <Card padding={5} radius={3} shadow={1} tone="primary">
-            <Flex align="center" gap={3}>
-              <span className={styles.heroIcon} aria-hidden="true">✦</span>
-              <Box>
-                <Heading size={3}>AI Product Assistant</Heading>
-                <Text muted size={1} className={styles.heroText}>
-                  Turn merchant details into clear MishBaby copy, review every field, then create a Sanity draft.
-                </Text>
-              </Box>
-            </Flex>
-          </Card>
+    <main className={`${workspace.workspace} ${styles.productWorkspace}`}>
+      <div className={workspace.shell}>
+        <header className={workspace.hero}>
+          <div>
+            <h1>AI Product Assistant</h1>
+            <p>Turn merchant details into MishBaby copy and a product draft.</p>
+          </div>
+        </header>
 
-          {error && (
-            <Card padding={4} radius={2} tone="critical" role="alert">
-              <Text size={1}>{error}</Text>
-            </Card>
-          )}
+        {error && <p ref={errorNotice} tabIndex={-1} role="alert" className={`${workspace.notice} ${workspace.error}`}>{error}</p>}
 
-          <Card padding={5} radius={3} shadow={1}>
+        <div className={workspace.columns}>
+          <div className={workspace.editor}>
+          <section aria-labelledby="product-amazon-heading" className={workspace.panel}>
             <div className={styles.stack4}>
-              <Box>
-                <Heading size={2}>Find a product on Amazon</Heading>
-                <Text muted size={1} className={styles.sectionText}>
-                  Search Amazon US, select a reference, then write original MishBaby content. Only the ASIN is saved to Sanity.
-                </Text>
-              </Box>
+              <div className={styles.panelIntro}>
+                <h2 id="product-amazon-heading">Find a product on Amazon <span className={workspace.optional}>Optional</span></h2>
+                <p>Select an Amazon US reference to fill the offer’s ASIN.</p>
+              </div>
               <form onSubmit={searchAmazon}>
-                <Flex align="flex-end" gap={3} wrap="wrap">
+                <div className={styles.searchRow}>
                   <label className={`${styles.field} ${styles.amazonSearchField}`}>
                     <span>Amazon Baby search</span>
                     <input value={amazonQuery} onChange={(event) => setAmazonQuery(event.target.value)} minLength={2} maxLength={80} placeholder="Bottle warmer" />
                   </label>
-                  <Button type="submit" text="Search Amazon" tone="primary" loading={amazonSearching} disabled={amazonSearching || loadingOptions} />
-                </Flex>
+                  <button className={workspace.button} type="submit" disabled={amazonSearching || loadingOptions}>{amazonSearching ? "Searching…" : "Search Amazon"}</button>
+                </div>
               </form>
-              {amazonMessage && <Text size={1} muted>{amazonMessage}</Text>}
+              {amazonMessage && <p className={workspace.hint} role="status">{amazonMessage}</p>}
               {selectedAmazonItem && (
                 <Card padding={4} radius={2} tone="positive">
                   <Flex align="center" gap={3}>
@@ -493,24 +505,25 @@ export function ProductAssistant() {
                   ))}
                 </div>
               )}
-              <Card padding={3} radius={2} tone="caution">
-                <Text size={1}>Amazon titles, images, and API URLs are temporary reference content. Upload your approved image and write MishBaby’s own product details before creating the draft.</Text>
-              </Card>
+              <p className={styles.referenceNote}>Amazon titles, images, and links are temporary references. Upload an approved image and use original MishBaby copy in your draft.</p>
             </div>
-          </Card>
+          </section>
 
-          <form onSubmit={generateCopy}>
-            <div className={styles.stack5}>
-              <Card padding={5} radius={3} shadow={1}>
+          <form id="product-assistant-source-form" onSubmit={generateCopy}>
+            <div className={workspace.editor}>
+              <section className={`${workspace.panel} ${styles.stepPanel}`} aria-labelledby="product-source-heading">
                 <div className={styles.stack4}>
-                  <Heading size={2}>1. Product source</Heading>
+                  <div className={styles.panelIntro}>
+                    <h2 id="product-source-heading">Product source</h2>
+                    <p>Add the product details Gemini should work from and upload the image for your draft.</p>
+                  </div>
                   <label className={styles.field}>
                     <span>Product name</span>
                     <input value={name} onChange={(event) => setName(event.target.value)} maxLength={productAssistantLimits.nameMax} placeholder="Baby Grip Socks Slippers" />
                   </label>
                   <label className={styles.field}>
                     <span>Merchant product description</span>
-                    <textarea value={sourceDescription} onChange={(event) => setSourceDescription(event.target.value)} maxLength={productAssistantLimits.sourceMax} rows={8} placeholder="Paste the useful product facts from Amazon or AliExpress here..." />
+                    <textarea value={sourceDescription} onChange={(event) => setSourceDescription(event.target.value)} maxLength={productAssistantLimits.sourceMax} rows={6} placeholder="Paste the useful product facts from Amazon or AliExpress here..." />
                     <small>This source text is sent to Gemini but is not saved to Sanity.</small>
                   </label>
                   <label className={styles.field}>
@@ -522,14 +535,14 @@ export function ProductAssistant() {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {imagePreviewUrl && <img className={styles.imagePreview} src={imagePreviewUrl} alt="Selected product preview" />}
                 </div>
-              </Card>
+              </section>
 
-              <Card padding={5} radius={3} shadow={1}>
+              <section className={`${workspace.panel} ${styles.stepPanel}`} aria-labelledby="product-offers-heading">
                 <div className={styles.stack4}>
-                  <Flex align="center" justify="space-between" gap={3}>
-                    <Heading size={2}>2. Merchant offers</Heading>
-                    <Button type="button" mode="ghost" text="Add offer" onClick={() => setOffers((current) => [...current, newOffer()])} />
-                  </Flex>
+                  <div className={workspace.sectionHeading}>
+                    <h2 id="product-offers-heading">Merchant offers</h2>
+                    <button className={workspace.button} type="button" onClick={() => setOffers((current) => [...current, newOffer()])}>+ Add offer</button>
+                  </div>
                   {loadingOptions ? (
                     <Flex align="center" gap={2}><Spinner muted /><Text muted size={1}>Loading merchants...</Text></Flex>
                   ) : merchants.length === 0 ? (
@@ -557,27 +570,24 @@ export function ProductAssistant() {
                               </label>
                             )}
                           </div>
-                          <Button type="button" mode="bleed" tone="critical" text="Remove" disabled={offers.length === 1} onClick={() => removeOffer(offer.key)} />
+                          <button className={`${workspace.button} ${workspace.quiet}`} type="button" aria-label={`Remove offer ${index + 1}`} disabled={offers.length === 1} onClick={() => removeOffer(offer.key)}>Remove</button>
                         </div>
                       ))}
                     </div>
                   )}
                 </div>
-              </Card>
-
-              <Flex justify="flex-end">
-                <Button type="submit" text={suggestion ? "Regenerate copy" : "Generate copy"} tone="primary" loading={generating} disabled={generating || creating || loadingOptions || studioToken === undefined} />
-              </Flex>
+                {!suggestion && <div className={styles.mobileAction}>{generateButton()}</div>}
+              </section>
             </div>
           </form>
 
           {suggestion && (
-            <Card padding={5} radius={3} shadow={1}>
+            <section className={`${workspace.panel} ${styles.stepPanel}`} aria-labelledby="product-review-heading">
               <div className={styles.stack4}>
-                <Box>
-                  <Heading size={2}>3. Review and create draft</Heading>
-                  <Text muted size={1} className={styles.sectionText}>Edit anything Gemini suggested before saving it to Sanity.</Text>
-                </Box>
+                <div className={styles.panelIntro}>
+                  <h2 id="product-review-heading" ref={reviewHeading} tabIndex={-1}>Review product copy</h2>
+                  <p>Edit Gemini’s suggestions and confirm the category before creating the draft.</p>
+                </div>
                 <label className={styles.field}>
                   <span>Category</span>
                   <select value={selectedCategorySlug} onChange={(event) => setSelectedCategorySlug(event.target.value)}>
@@ -621,7 +631,7 @@ export function ProductAssistant() {
                   <legend>Key facts</legend>
                   <div className={styles.stack3}>
                     {suggestion.keyFacts.map((fact, index) => (
-                      <div className={styles.offerDestinations} key={index}>
+                      <div className={styles.factRow} key={index}>
                         <label className={styles.field}>
                           <span>Fact {index + 1} label</span>
                           <input
@@ -680,17 +690,32 @@ export function ProductAssistant() {
                   <span>Image alternative text</span>
                   <input maxLength={productAssistantLimits.imageAltMax} value={suggestion.imageAlt} onChange={(event) => setSuggestion({ ...suggestion, imageAlt: event.target.value })} />
                 </label>
-                <Card padding={4} radius={2} tone="caution">
-                  <Text size={1}>Approval creates a draft only. Open it in the product editor for a final review, then publish it manually when ready.</Text>
-                </Card>
-                <Flex justify="flex-end">
-                  <Button text="Approve and create draft" tone="positive" loading={creating} disabled={generating || creating} onClick={createDraft} />
-                </Flex>
+                <div className={styles.mobileAction}>{createButton()}{generateButton()}</div>
               </div>
-            </Card>
+            </section>
           )}
+          </div>
+
+          <aside className={`${workspace.sidebar} ${styles.productWorkflow}`} aria-label="Product draft workflow">
+            <section className={workspace.panel} aria-labelledby="product-workflow-heading">
+              <div className={workspace.sectionHeading}>
+                <h2 id="product-workflow-heading">Draft checklist</h2>
+                <span className={workspace.badge}>{creating ? "Creating draft" : generating ? "Generating" : suggestion ? "Ready for review" : "Collecting details"}</span>
+              </div>
+              <ol className={styles.stepList}>
+                <li><a href="#product-source-heading">Product source</a></li>
+                <li><a href="#product-offers-heading">Merchant offers</a></li>
+                <li>{suggestion ? <a href="#product-review-heading">Review product copy</a> : <span>Review product copy</span>}</li>
+              </ol>
+              <div className={workspace.workflow}>
+                {suggestion && createButton()}
+                {generateButton()}
+                <p className={workspace.hint}>{suggestion ? "Approval saves a draft for final review and publishing in the product editor." : "Generate copy once you’ve added a name and useful source details."}</p>
+              </div>
+            </section>
+          </aside>
         </div>
-      </Container>
-    </Box>
+      </div>
+    </main>
   );
 }

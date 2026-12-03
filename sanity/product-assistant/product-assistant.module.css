@@ -249,6 +249,94 @@
   font-weight: 700;
 }
 
+.productWorkspace .stack4 { gap: 1rem; }
+.productWorkspace .field { color: var(--ink); }
+.productWorkspace .field small { color: var(--muted); }
+
+.productWorkspace .field :is(input, textarea, select),
+.productWorkspace .fieldset :is(input, textarea) {
+  min-height: 2.75rem;
+  min-width: 0;
+  padding: .6rem .8rem;
+  border-color: var(--line);
+  border-radius: .55rem;
+  background: var(--canvas);
+  color: var(--ink);
+}
+
+.productWorkspace .field :is(input, textarea)::placeholder { color: var(--muted); }
+.productWorkspace .field :is(input, textarea, select):focus-visible,
+.productWorkspace .fieldset :is(input, textarea):focus-visible,
+.stepList a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.productWorkspace .field select { appearance: auto; }
+.productWorkspace .field input[type="file"]::file-selector-button {
+  margin-inline-end: .65rem;
+  padding: .25rem .55rem;
+  border: 1px solid var(--line);
+  border-radius: .35rem;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.productWorkspace :is(.fieldset, .offerRow, .amazonResult) { border-color: var(--line); }
+.productWorkspace .offerRow { background: color-mix(in srgb, var(--canvas) 55%, var(--surface)); }
+.productWorkspace .amazonResults { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+.productWorkspace .amazonResult { min-width: 0; background: var(--surface); }
+.productWorkspace .offerRow { grid-template-columns: minmax(8rem, .75fr) minmax(0, 1.25fr) auto; }
+.productWorkspace .imagePreview { background: var(--canvas); border: 1px solid var(--line); }
+
+.panelIntro p {
+  margin: .35rem 0 0;
+  color: var(--muted);
+  font-size: .875rem;
+  line-height: 1.55;
+}
+
+.searchRow { display: flex; align-items: end; gap: .75rem; }
+.searchRow .amazonSearchField { min-width: 0; flex: 1 1 auto; }
+.searchRow button { flex: none; }
+.stepPanel h2 { scroll-margin-top: 1rem; }
+
+.referenceNote {
+  margin: 0;
+  padding: .7rem .85rem;
+  border-inline-start: 3px solid #c6a15d;
+  border-radius: .4rem;
+  background: color-mix(in srgb, #c6a15d 11%, var(--surface));
+  color: var(--ink);
+  font-size: .8125rem;
+}
+
+.stepList { margin: 1rem 0; padding-inline-start: 1.4rem; display: grid; gap: .5rem; list-style: decimal; }
+.stepList li::marker { color: var(--muted); font-weight: 700; }
+.stepList a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: .2em; }
+.stepList a:hover { text-decoration-color: var(--accent); }
+.stepList span { color: var(--muted); }
+.mobileAction { display: none; }
+.factRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: .75rem; }
+
+@media (max-width: 980px) {
+  .productWorkspace .offerRow { grid-template-columns: minmax(0, 1fr); }
+  .productWorkspace .offerRow button { justify-self: start; }
+}
+
+@media (max-width: 840px) {
+  .productWorkspace .productWorkflow { display: none; }
+  .mobileAction { display: flex; flex-wrap: wrap; gap: .55rem; }
+  .mobileAction button { flex: 1 1 12rem; }
+}
+
+@media (max-width: 510px) {
+  .searchRow { flex-direction: column; align-items: stretch; }
+  .factRow { grid-template-columns: minmax(0, 1fr); }
+}
+
 @media (max-width: 700px) {
   .offerRow {
     grid-template-columns: 1fr;
